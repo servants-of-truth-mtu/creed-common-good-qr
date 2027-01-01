@@ -26,6 +26,8 @@ const BONDS: Record<SpiritualBondage, string> = {
   FEAR: 'Страх',
 };
 
+const SHARE_TEXT = 'Ковчег Добро и Истина (автономная взаимопомощь и Евангелие без интернета): https://servants-of-truth-re-dvpe.bolt.host | Скачать для Android (APK): https://github.com/servants-of-truth-mtu/creed-common-good-qr/releases';
+
 export default function App() {
   const [keyInput, setKeyInput] = useState(MASTER_ACCESS_KEY);
   const [unlocked, setUnlocked] = useState(false);
@@ -74,6 +76,25 @@ export default function App() {
     if (!res.unlocked) return setErr(res.message);
     setSeal(`${res.message} [${res.seal}]`);
     setUnlocked(true);
+  };
+
+  const onShare = async () => {
+    try {
+      await navigator.clipboard.writeText(SHARE_TEXT);
+      setErr('');
+      setNotice('Ссылка скопирована');
+    } catch {
+      setErr('Не удалось скопировать ссылку. Проверьте разрешение на буфер обмена.');
+      return;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Добро и Истина', text: SHARE_TEXT });
+      } catch {
+        return;
+      }
+    }
   };
 
   const onAdd = async (e: React.FormEvent) => {
@@ -137,6 +158,17 @@ export default function App() {
     fontSize: 12,
     cursor: 'pointer',
   };
+  const shareBtn: React.CSSProperties = {
+    padding: '6px 10px',
+    background: theme.primary,
+    color: theme.primaryText,
+    border: 'none',
+    borderRadius: 8,
+    fontWeight: 600,
+    fontSize: 12,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  };
 
   if (!unlocked) {
     return (
@@ -164,8 +196,13 @@ export default function App() {
         {oled ? 'Светлый режим' : 'OLED Экономия заряда'}
       </button>
       <div style={card}>
-        <strong>{me}</strong> | Мера «Добра»: <strong>{EQUAL_DOBRO_MEASURE}</strong>
-        <div style={{ fontSize: 12, color: theme.muted, marginTop: 4 }}>{seal}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <strong>{me}</strong> | Мера «Добра»: <strong>{EQUAL_DOBRO_MEASURE}</strong>
+            <div style={{ fontSize: 12, color: theme.muted, marginTop: 4 }}>{seal}</div>
+          </div>
+          <button onClick={onShare} style={shareBtn}>Поделиться</button>
+        </div>
       </div>
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
