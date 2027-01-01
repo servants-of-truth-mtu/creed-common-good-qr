@@ -11,10 +11,12 @@ import {
   verifyQrCipher,
 } from './qrExchange';
 import type { QrInboxEntry, QrPayloadType } from './qrExchange';
+import { getTheme } from './theme';
 
 const SCANNER_DIV_ID = 'qr-exchange-scanner-region';
 
-export default function QrExchangeTab({ senderId }: { senderId: string }) {
+export default function QrExchangeTab({ senderId, oled }: { senderId: string; oled: boolean }) {
+  const theme = getTheme(oled);
   const [mode, setMode] = useState<'SHOW' | 'RECEIVE'>('SHOW');
 
   // «Показать QR-код»
@@ -97,7 +99,7 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
         () => {}
       );
       setCameraOn(true);
-    } catch (ex: any) {
+    } catch {
       setCameraOn(false);
       setReceiveError(
         'Камера недоступна. Разрешите доступ к камере в браузере или воспользуйтесь полем вставки шифр-кода ниже.'
@@ -136,16 +138,17 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
   };
 
   const card: React.CSSProperties = {
-    background: '#fff',
-    border: '1px solid #ddd',
+    background: theme.cardBg,
+    border: `1px solid ${theme.border}`,
     borderRadius: 10,
     padding: 16,
     marginBottom: 14,
+    color: theme.text,
   };
   const btn: React.CSSProperties = {
     padding: '10px 14px',
-    background: '#1e3a8a',
-    color: '#fff',
+    background: theme.primary,
+    color: theme.primaryText,
     border: 'none',
     borderRadius: 8,
     fontWeight: 600,
@@ -156,9 +159,11 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
     width: '100%',
     padding: 10,
     borderRadius: 8,
-    border: '1px solid #ccc',
+    border: `1px solid ${theme.border}`,
     marginBottom: 10,
     boxSizing: 'border-box',
+    background: theme.cardBg,
+    color: theme.text,
   };
 
   return (
@@ -168,7 +173,7 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
           onClick={() => setMode('SHOW')}
           style={{
             ...btn,
-            background: mode === 'SHOW' ? '#1e3a8a' : '#64748b',
+            background: mode === 'SHOW' ? theme.primary : theme.tabIdle,
           }}
         >
           Показать QR-код
@@ -177,7 +182,7 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
           onClick={() => setMode('RECEIVE')}
           style={{
             ...btn,
-            background: mode === 'RECEIVE' ? '#1e3a8a' : '#64748b',
+            background: mode === 'RECEIVE' ? theme.primary : theme.tabIdle,
           }}
         >
           Принять с другого телефона
@@ -225,7 +230,7 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
               <div
                 style={{
                   fontSize: 13,
-                  color: '#1e3a8a',
+                  color: theme.primarySoft,
                   marginTop: 8,
                   wordBreak: 'break-all',
                 }}
@@ -249,7 +254,7 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
               onClick={cameraOn ? onStopCamera : onStartCamera}
               style={{
                 ...btn,
-                background: cameraOn ? '#b91c1c' : '#1e3a8a',
+                background: cameraOn ? theme.danger : theme.primary,
                 marginTop: 10,
               }}
             >
@@ -270,10 +275,10 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
             </form>
 
             {receiveError && (
-              <div style={{ color: '#b91c1c', marginTop: 10 }}>{receiveError}</div>
+              <div style={{ color: theme.errorText, marginTop: 10 }}>{receiveError}</div>
             )}
             {receiveNotice && (
-              <div style={{ color: '#065f46', marginTop: 10 }}>{receiveNotice}</div>
+              <div style={{ color: theme.noticeText, marginTop: 10 }}>{receiveNotice}</div>
             )}
           </div>
 
@@ -285,38 +290,38 @@ export default function QrExchangeTab({ senderId }: { senderId: string }) {
                   onClick={onClearInbox}
                   style={{
                     padding: '6px 10px',
-                    background: '#fff',
-                    color: '#b91c1c',
-                    border: '1px solid #b91c1c',
+                    background: theme.cardBg,
+                    color: theme.danger,
+                    border: `1px solid ${theme.danger}`,
                     borderRadius: 8,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Очистить тестовые записи
+                  Очистить список
                 </button>
               )}
             </div>
             {inbox.length === 0 ? (
-              <p style={{ color: '#666' }}>Пока ничего не принято.</p>
+              <p style={{ color: theme.faint }}>Пока ничего не принято.</p>
             ) : (
               inbox.map((entry, i) => (
                 <div
                   key={`${entry.payload.seal}-${entry.receivedAt}-${i}`}
                   style={{
-                    borderBottom: '1px solid #eee',
+                    borderBottom: `1px solid ${theme.itemBorder}`,
                     paddingBottom: 10,
                     marginBottom: 10,
                   }}
                 >
-                  <small style={{ color: '#1e3a8a', fontWeight: 600 }}>
+                  <small style={{ color: theme.primarySoft, fontWeight: 600 }}>
                     {QR_TYPE_LABELS[entry.payload.type]} · {entry.payload.senderId}
                   </small>
                   <div style={{ fontWeight: 600 }}>{entry.payload.text.title}</div>
-                  <div style={{ fontSize: 14, color: '#333' }}>
+                  <div style={{ fontSize: 14, color: theme.textSecondary }}>
                     {entry.payload.text.description}
                   </div>
-                  <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: theme.muted, marginTop: 4 }}>
                     Печать: {entry.payload.seal}
                   </div>
                 </div>
