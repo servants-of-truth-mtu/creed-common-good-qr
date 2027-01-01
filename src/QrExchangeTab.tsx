@@ -12,6 +12,11 @@ import {
 } from './qrExchange';
 import type { QrInboxEntry, QrPayloadType } from './qrExchange';
 import { getTheme } from './theme';
+import { playScanChime } from './sound';
+import {
+  downloadBackupFile,
+  restoreBackupFile,
+} from './backup';
 
 const SCANNER_DIV_ID = 'qr-exchange-scanner-region';
 
@@ -33,6 +38,7 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
   const [receiveError, setReceiveError] = useState('');
   const [receiveNotice, setReceiveNotice] = useState('');
   const [inbox, setInbox] = useState<readonly QrInboxEntry[]>(() => loadInbox());
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -67,6 +73,7 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
       setReceiveNotice('');
       return;
     }
+    playScanChime();
     const { entries, added } = saveToInbox(result.payload);
     setInbox(entries);
     setReceiveError('');
@@ -128,6 +135,32 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
     setInbox(clearInbox());
     setReceiveNotice('');
     setReceiveError('');
+  };
+
+  const onRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setReceiveError('');
+    setReceiveNotice('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = restoreBackupFile(String(reader.result ?? ''));
+      if (!result.ok) {
+        setReceiveError(result.error);
+        return;
+      }
+      setInbox(loadInbox());
+      playScanChime();
+      setReceiveNotice(
+        `Копия восстановлена: просьб — ${result.requests}, принятых QR-записей — ${result.inbox}` +
+          (result.duplicates > 0 ? `, повторов пропущено — ${result.duplicates}.` : '.')
+      );
+    };
+    reader.onerror = () => {
+      setReceiveError('Не удалось прочитать файл с карты памяти или из памяти телефона.');
+    };
+    reader.readAsText(file);
   };
 
   const onPasteAccept = (e: React.FormEvent) => {
@@ -280,6 +313,33 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
             {receiveNotice && (
               <div style={{ color: theme.noticeText, marginTop: 10 }}>{receiveNotice}</div>
             )}
+          </div>
+
+          <div style={card}>
+            <h3 style={{ marginTop: 0 }}>Перенос базы без интернета</h3>
+            <p style={{ fontSize: 13, color: theme.muted, marginTop: 0 }}>
+              Сохраните копию в файл и перенесите её по Bluetooth, через память телефона или карту памяти на другое устройство.
+            </p>
+            <button onClick={downloadBackupFile} style={btn}>
+              Сохранить копию в файл (.json)
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                ...btn,
+                background: theme.tabIdle,
+                marginTop: 10,
+              }}
+            >
+              Загрузить из файла
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={onRestoreFile}
+              style={{ display: 'none' }}
+            />
           </div>
 
           <div style={card}>
