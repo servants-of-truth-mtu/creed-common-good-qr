@@ -1,6 +1,6 @@
 import { DobroEconomyEngine, EQUAL_DOBRO_MEASURE } from './nonProfitCovenant';
-
-export type HelpCategory = 'PRAYER' | 'PRACTICAL_DEED' | 'COUNSEL';
+import type { GeoPoint, HelpCategory } from './helpLocations';
+export type { HelpCategory } from './helpLocations';
 
 export interface HelpRequest {
   readonly id: string;
@@ -8,6 +8,7 @@ export interface HelpRequest {
   readonly category: HelpCategory;
   readonly title: string;
   readonly description: string;
+  readonly location?: GeoPoint;
   readonly cityOrParish?: string;
   readonly status: 'OPEN' | 'IN_PROGRESS' | 'FULFILLED';
   readonly helperId?: string;
@@ -16,7 +17,15 @@ export interface HelpRequest {
 
 const STORAGE_KEY = 'mutual_aid_requests_v1';
 
-const CATEGORIES: HelpCategory[] = ['PRAYER', 'PRACTICAL_DEED', 'COUNSEL'];
+const CATEGORIES: HelpCategory[] = [
+  'FOOD',
+  'MEDICINE',
+  'TRANSPORT',
+  'SHELTER',
+  'PRAYER',
+  'PRACTICAL_DEED',
+  'COUNSEL',
+];
 
 const FORBIDDEN_COMMERCIAL_PATTERNS = [
   'переведите на карту',
@@ -49,8 +58,9 @@ function loadAll(): HelpRequest[] {
   }
 }
 
-function saveAll(requests: readonly HelpRequest[]): void {
+export function saveHelpRequests(requests: readonly HelpRequest[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
+  window.dispatchEvent(new Event('help-data-updated'));
 }
 
 function validatePureIntent(title: string, description: string): void {
@@ -76,6 +86,7 @@ export class MutualAidService {
     category: HelpCategory;
     title: string;
     description: string;
+    location?: GeoPoint;
     cityOrParish?: string;
   }): Promise<HelpRequest> {
     validatePureIntent(params.title, params.description);
@@ -98,12 +109,13 @@ export class MutualAidService {
       category: params.category,
       title: params.title.trim(),
       description: params.description.trim(),
+      location: params.location,
       cityOrParish: params.cityOrParish?.trim() || undefined,
       status: 'OPEN',
       createdAt: new Date().toISOString(),
     };
 
-    saveAll([newRequest, ...all]);
+    saveHelpRequests([newRequest, ...all]);
     return newRequest;
   }
 
@@ -121,7 +133,7 @@ export class MutualAidService {
     this.dobroEngine.registerParticipant(helperId);
 
     const updated: HelpRequest = { ...request, status: 'IN_PROGRESS', helperId };
-    saveAll(all.map((r) => (r.id === requestId ? updated : r)));
+    saveHelpRequests(all.map((r) => (r.id === requestId ? updated : r)));
     return updated;
   }
 
@@ -142,7 +154,7 @@ export class MutualAidService {
     const result = this.dobroEngine.recordActOfKindness(request.helperId, request.authorId);
 
     const fulfilled: HelpRequest = { ...request, status: 'FULFILLED' };
-    saveAll(all.map((r) => (r.id === requestId ? fulfilled : r)));
+    saveHelpRequests(all.map((r) => (r.id === requestId ? fulfilled : r)));
     return {
       request: fulfilled,
       dobroMessage: result.status,
@@ -159,4 +171,8 @@ export class MutualAidService {
   public async listFulfilledByAuthor(authorId: string): Promise<readonly HelpRequest[]> {
     return loadAll().filter((r) => r.authorId === authorId && r.status === 'FULFILLED');
   }
+}
+
+export function loadHelpRequests(): readonly HelpRequest[] {
+  return loadAll();
 }

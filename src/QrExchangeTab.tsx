@@ -12,6 +12,9 @@ import {
 } from './qrExchange';
 import type { QrInboxEntry, QrPayloadType } from './qrExchange';
 import { getTheme } from './theme';
+import { HELP_CATEGORY_LABELS, MAP_HELP_CATEGORIES } from './helpLocations';
+import type { GeoPoint, HelpCategory } from './helpLocations';
+import { LocationPicker } from './HelpMap';
 import { playScanChime } from './sound';
 import {
   downloadBackupFile,
@@ -26,6 +29,8 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
 
   // «Показать QR-код»
   const [qrType, setQrType] = useState<QrPayloadType>('HELP_REQUEST');
+  const [category, setCategory] = useState<HelpCategory>('PRAYER');
+  const [location, setLocation] = useState<GeoPoint>();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [qrJson, setQrJson] = useState('');
@@ -53,7 +58,7 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
   const onGenerate = (e: React.FormEvent) => {
     e.preventDefault();
     setCopied(false);
-    const payload = buildQrPayload(qrType, senderId, title, description);
+    const payload = buildQrPayload(qrType, senderId, title, description, category, location);
     setQrJson(JSON.stringify(payload));
   };
 
@@ -237,6 +242,17 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
                 </option>
               ))}
             </select>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as HelpCategory)}
+              style={inp}
+            >
+              {MAP_HELP_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {HELP_CATEGORY_LABELS[item]}
+                </option>
+              ))}
+            </select>
             <input
               placeholder="Заголовок"
               value={title}
@@ -252,6 +268,7 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
               required
               style={inp}
             />
+            <LocationPicker location={location} onChange={setLocation} oled={oled} />
             <button type="submit" style={btn}>
               Создать QR-код
             </button>
@@ -375,7 +392,7 @@ export default function QrExchangeTab({ senderId, oled }: { senderId: string; ol
                   }}
                 >
                   <small style={{ color: theme.primarySoft, fontWeight: 600 }}>
-                    {QR_TYPE_LABELS[entry.payload.type]} · {entry.payload.senderId}
+                    {QR_TYPE_LABELS[entry.payload.type]} · {HELP_CATEGORY_LABELS[entry.payload.category]} · {entry.payload.senderId}
                   </small>
                   <div style={{ fontWeight: 600 }}>{entry.payload.text.title}</div>
                   <div style={{ fontSize: 14, color: theme.textSecondary }}>

@@ -1,4 +1,6 @@
 import { MASTER_ACCESS_KEY, computeFoundationSeal } from './creedFoundation';
+import type { GeoPoint, HelpCategory } from './helpLocations';
+import { isGeoPoint } from './helpLocations';
 
 export type QrPayloadType = 'HELP_REQUEST' | 'DOBRO_TRANSFER';
 
@@ -16,8 +18,10 @@ export interface QrPayload {
   readonly app: 'creed-common-good-mtu';
   readonly v: 1;
   readonly type: QrPayloadType;
+  readonly category: HelpCategory;
   readonly senderId: string;
   readonly text: QrText;
+  readonly location?: GeoPoint;
   readonly createdAt: string;
   readonly seal: string;
 }
@@ -29,23 +33,48 @@ export interface QrInboxEntry {
 
 const INBOX_KEY = 'qr_exchange_inbox_v1';
 
-export function buildQrPayload(
+function sealSource(
+  type: QrPayloadType,
+  senderId: string,
+  title: string,
+  description: string,
+  category: HelpCategory,
+  location?: GeoPoint
+): string {
+  return `${MASTER_ACCESS_KEY}|${type}|${senderId}|${title}|${description}|${category}|${location?.lat ?? ''}|${location?.lng ?? ''}`;
+}
+
+function legacySealSource(
   type: QrPayloadType,
   senderId: string,
   title: string,
   description: string
+): string {
+  return `${MASTER_ACCESS_KEY}|${type}|${senderId}|${title}|${description}`;
+}
+
+export function buildQrPayload(
+  type: QrPayloadType,
+  senderId: string,
+  title: string,
+  description: string,
+  category: HelpCategory = 'PRAYER',
+  location?: GeoPoint
 ): QrPayload {
+  const cleanSenderId = senderId.trim();
   const cleanTitle = title.trim();
   const cleanDescription = description.trim();
   return {
     app: 'creed-common-good-mtu',
     v: 1,
     type,
-    senderId: senderId.trim(),
+    category,
+    senderId: cleanSenderId,
     text: { title: cleanTitle, description: cleanDescription },
+    location,
     createdAt: new Date().toISOString(),
     seal: computeFoundationSeal(
-      `${MASTER_ACCESS_KEY}|${type}|${senderId.trim()}|${cleanTitle}|${cleanDescription}`
+      sealSource(type, cleanSenderId, cleanTitle, cleanDescription, category, location)
     ),
   };
 }
@@ -69,6 +98,14 @@ export function verifyQrCipher(raw: string): QrVerifyResult {
   const p = data as Record<string, unknown>;
   const isType = p.type === 'HELP_REQUEST' || p.type === 'DOBRO_TRANSFER';
   const text = p.text as Record<string, unknown> | undefined;
+  const isCategory =
+    p.category === 'FOOD' ||
+    p.category === 'MEDICINE' ||
+    p.category === 'TRANSPORT' ||
+    p.category === 'SHELTER' ||
+    p.category === 'PRAYER' ||
+    p.category === 'PRACTICAL_DEED' ||
+    p.category === 'COUNSEL';
 
   if (
     !isType ||
@@ -83,13 +120,29 @@ export function verifyQrCipher(raw: string): QrVerifyResult {
     return { ok: false, error: 'В шифр-коде не хватает данных (отправитель или текст).' };
   }
 
+  if (p.location !== undefined && !isGeoPoint(p.location)) {
+    return { ok: false, error: 'Координаты в шифр-коде повреждены.' };
+  }
+
   const payloadType = p.type as QrPayloadType;
-
+  const category: HelpCategory = isCategory ? (p.category as HelpCategory) : 'PRAYER';
+  const location = p.location as GeoPoint | undefined;
   const expected = computeFoundationSeal(
-    `${MASTER_ACCESS_KEY}|${payloadType}|${p.senderId.trim()}|${text.title.trim()}|${text.description.trim()}`
+    sealSource(
+      payloadType,
+      p.senderId.trim(),
+      text.title.trim(),
+      text.description.trim(),
+      category,
+      location
+    )
   );
+  const legacyExpected = computeFoundationSeal(
+    legacySealSource(payloadType, p.senderId.trim(), text.title.trim(), text.description.trim())
+  );
+  const isLegacy = !isCategory && location === undefined;
 
-  if (p.seal !== expected) {
+  if (p.seal !== expected && (!isLegacy || p.seal !== legacyExpected)) {
     return {
       ok: false,
       error: 'Печать Никео-Цареградского Символа веры не совпала. Шифр-код подделан или повреждён.',
@@ -102,8 +155,10 @@ export function verifyQrCipher(raw: string): QrVerifyResult {
       app: 'creed-common-good-mtu',
       v: 1,
       type: payloadType,
+      category,
       senderId: p.senderId.trim(),
       text: { title: text.title.trim(), description: text.description.trim() },
+      location,
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
       seal: p.seal,
     },
@@ -127,7 +182,10 @@ export function loadInbox(): readonly QrInboxEntry[] {
 export function saveToInbox(payload: QrPayload): { entries: readonly QrInboxEntry[]; added: boolean } {
   const existing = loadInbox();
   const isDuplicate = existing.some(
-    (e) => e.payload.senderId === payload.senderId && e.payload.createdAt === payload.createdAt
+    (e) =>
+      e.payload.senderId === payload.senderId &&
+      e.payload.text.title === payload.text.title &&
+      e.payload.text.description === payload.text.description
   );
   if (isDuplicate) {
     return { entries: existing, added: false };
@@ -135,10 +193,12 @@ export function saveToInbox(payload: QrPayload): { entries: readonly QrInboxEntr
   const entry: QrInboxEntry = { payload, receivedAt: new Date().toISOString() };
   const next = [entry, ...existing];
   localStorage.setItem(INBOX_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event('help-data-updated'));
   return { entries: next, added: true };
 }
 
 export function clearInbox(): readonly QrInboxEntry[] {
   localStorage.removeItem(INBOX_KEY);
+  window.dispatchEvent(new Event('help-data-updated'));
   return [];
 }
