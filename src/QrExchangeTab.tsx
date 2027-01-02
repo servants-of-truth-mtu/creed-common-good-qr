@@ -14,7 +14,7 @@ import type { QrInboxEntry, QrPayloadType } from './qrExchange';
 import { getTheme } from './theme';
 import { HELP_CATEGORY_LABELS, MAP_HELP_CATEGORIES } from './helpLocations';
 import type { GeoPoint, HelpCategory } from './helpLocations';
-import { LocationPicker } from './HelpMap';
+import LocationPicker from './LocationPicker';
 import { playScanChime } from './sound';
 import {
   downloadBackupFile,

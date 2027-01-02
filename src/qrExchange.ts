@@ -33,6 +33,18 @@ export interface QrInboxEntry {
 
 const INBOX_KEY = 'qr_exchange_inbox_v1';
 
+function isCategoryValue(value: unknown): value is HelpCategory {
+  return (
+    value === 'FOOD' ||
+    value === 'MEDICINE' ||
+    value === 'TRANSPORT' ||
+    value === 'SHELTER' ||
+    value === 'PRAYER' ||
+    value === 'PRACTICAL_DEED' ||
+    value === 'COUNSEL'
+  );
+}
+
 function sealSource(
   type: QrPayloadType,
   senderId: string,
@@ -98,14 +110,7 @@ export function verifyQrCipher(raw: string): QrVerifyResult {
   const p = data as Record<string, unknown>;
   const isType = p.type === 'HELP_REQUEST' || p.type === 'DOBRO_TRANSFER';
   const text = p.text as Record<string, unknown> | undefined;
-  const isCategory =
-    p.category === 'FOOD' ||
-    p.category === 'MEDICINE' ||
-    p.category === 'TRANSPORT' ||
-    p.category === 'SHELTER' ||
-    p.category === 'PRAYER' ||
-    p.category === 'PRACTICAL_DEED' ||
-    p.category === 'COUNSEL';
+  const isCategory = isCategoryValue(p.category);
 
   if (
     !isType ||
@@ -140,7 +145,7 @@ export function verifyQrCipher(raw: string): QrVerifyResult {
   const legacyExpected = computeFoundationSeal(
     legacySealSource(payloadType, p.senderId.trim(), text.title.trim(), text.description.trim())
   );
-  const isLegacy = !isCategory && location === undefined;
+  const isLegacy = category === 'PRAYER' && location === undefined;
 
   if (p.seal !== expected && (!isLegacy || p.seal !== legacyExpected)) {
     return {
@@ -171,9 +176,17 @@ export function loadInbox(): readonly QrInboxEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (e: any) => e && typeof e.receivedAt === 'string' && e.payload && typeof e.payload.seal === 'string'
-    );
+    return parsed
+      .filter(
+        (e: any) => e && typeof e.receivedAt === 'string' && e.payload && typeof e.payload.seal === 'string'
+      )
+      .map((entry: any): QrInboxEntry => ({
+        ...entry,
+        payload: {
+          ...entry.payload,
+          category: isCategoryValue(entry.payload.category) ? entry.payload.category : 'PRAYER',
+        },
+      }));
   } catch {
     return [];
   }

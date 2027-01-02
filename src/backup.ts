@@ -1,6 +1,5 @@
-import { MASTER_ACCESS_KEY, computeFoundationSeal } from './creedFoundation';
-import { loadInbox, saveToInbox } from './qrExchange';
-import type { QrInboxEntry } from './qrExchange';
+import { loadInbox, saveToInbox, verifyQrCipher } from './qrExchange';
+import type { QrInboxEntry, QrPayload } from './qrExchange';
 
 export interface HelpRequestRecord {
   readonly id: string;
@@ -87,18 +86,22 @@ export function restoreBackupFile(raw: string): RestoreResult {
   }
 
   const inboxRaw = p.qrInbox as QrInboxEntry[];
+  const validatedInbox: QrPayload[] = [];
   for (const entry of inboxRaw) {
-    if (!entry || !entry.payload || typeof entry.payload.seal !== 'string') continue;
-    const payload = entry.payload;
-    const resealed = computeFoundationSeal(
-      `${MASTER_ACCESS_KEY}|${payload.type}|${payload.senderId}|${payload.text?.title ?? ''}|${payload.text?.description ?? ''}`
-    );
-    if (payload.seal !== resealed) {
+    if (!entry || !entry.payload || typeof entry.payload.seal !== 'string') {
+      return {
+        ok: false,
+        error: 'В файле есть повреждённая QR-запись. Импорт отменён, записи не сохранены.',
+      };
+    }
+    const verification = verifyQrCipher(JSON.stringify(entry.payload));
+    if (!verification.ok) {
       return {
         ok: false,
         error: 'Печать Никео-Цареградского Символа веры в файле не совпала. Импорт отменён, записи не сохранены.',
       };
     }
+    validatedInbox.push(verification.payload);
   }
 
   let restoredRequests = 0;
@@ -119,12 +122,12 @@ export function restoreBackupFile(raw: string): RestoreResult {
     }
   }
   saveRequests(existingRequests);
+  window.dispatchEvent(new Event('help-data-updated'));
 
   let restoredInbox = 0;
   let duplicates = 0;
-  for (const entry of inboxRaw) {
-    if (!entry || !entry.payload || typeof entry.payload.seal !== 'string') continue;
-    const { added } = saveToInbox(entry.payload);
+  for (const payload of validatedInbox) {
+    const { added } = saveToInbox(payload);
     if (added) {
       restoredInbox++;
     } else {

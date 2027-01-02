@@ -50,7 +50,7 @@ export default function LocationPicker({ location, onChange, oled }: LocationPic
       <p style={{ color: theme.muted, fontSize: 12, margin: '0 0 8px' }}>
         Нажмите на карту, чтобы указать приблизительное место без раскрытия адреса квартиры.
       </p>
-      <MapCanvas selectedPoint={location} selectable onSelect={onChange} height={230} />
+      <MapCanvas records={[]} selectedPoint={location} selectable onSelect={onChange} height={230} />
       {location && (
         <button
           type="button"

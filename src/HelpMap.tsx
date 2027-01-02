@@ -9,7 +9,7 @@ import {
   formatDistance,
   isGeoPoint,
 } from './helpLocations';
-import type { GeoPoint, HelpCategory, MapHelpRecord } from './helpLocations';
+import type { GeoPoint, MapHelpRecord } from './helpLocations';
 import { loadInbox } from './qrExchange';
 import { loadHelpRequests } from './mutualAid';
 import { getTheme } from './theme';
